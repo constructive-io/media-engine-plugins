@@ -174,10 +174,22 @@ media draw shot.glb out/final --renderer blender --engine cycles --samples 64 --
 media draw stage.vim3d out/final --renderer blender --frames 0-89 --video
 ```
 
-- **Preview with Vim3D, finish with Blender.** The engine's own `vim3d`
-  draws a scene in seconds; `--renderer blender` renders the same `.vim3d`
-  file in Cycles or EEVEE, exported to glTF first. Glance at a Vim3D preview
-  before spending Blender's time.
+- **Animate in Vim3D, render once in Blender.** Vim3D works out the motion
+  both ways. Drawn by Vim3D, it computes each frame and draws it in OpenGL: all
+  the frames of an 8 s intro in about a second. Rendered by Blender, Vim3D still
+  computes every frame (its `export`), the bridge bakes that motion into the
+  glTF as keyframes, and Blender only lights and renders frames it is handed:
+  about a second *a frame* on a GPU. Blender's time buys the look, never the
+  motion. So:
+  
+  1. Tune everything that moves in Vim3D: timing, which beat a thing lands on,
+     heights, paths, the camera. Each try is a second; look at a few frames.
+  2. Check the look on **one** Blender frame (`--frames 200`), small: light
+     strength (`{"vim3d": {"lux": …}}`), colours, framing.
+  3. Render the whole range in Blender once, when the motion is settled.
+  
+  Do not re-render a range in Blender to fix motion: the motion it shows is
+  exactly what the Vim3D preview showed.
 - **It installs nothing of Blender.** Blender is found on the PATH, in
   `/Applications/Blender.app`, or by
   `CONSTRUCTIVE_MEDIA_EXTRA_RENDER='{"blender": {"binary": "…"}}'`. The same
