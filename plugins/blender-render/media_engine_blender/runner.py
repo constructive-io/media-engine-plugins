@@ -64,6 +64,12 @@ def device(scene, wanted):
     return "CPU"
 
 
+def linear(c):
+    """A screen (sRGB) colour value as light."""
+    c = min(max(float(c), 0.0), 1.0)
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
 def imported(path):
     kind = os.path.splitext(path)[1].lower()
     try:
@@ -113,12 +119,17 @@ def main():
     else:
         shot.file_format, shot.color_mode, shot.color_depth = "PNG", "RGB", "8"
 
-    # A colour behind everything, when the scene says one (a scene exported from Vim3D does).
+    # A colour behind everything, when the scene says one (a scene exported from Vim3D does). Its colours are
+    # the screen's (sRGB), so the world is given the light that shows as that colour, and the picture is
+    # shown as the screen would, with Blender's Standard view: brand colours come out as themselves.
     if "background" in scene.keys():
         world = bpy.data.worlds.new("background")
         world.use_nodes = True
-        world.node_tree.nodes["Background"].inputs[0].default_value = tuple(scene["background"])[:4]
+        shown = [linear(c) for c in tuple(scene["background"])[:3]] + [1.0]
+        world.node_tree.nodes["Background"].inputs[0].default_value = shown
         scene.world = world
+        scene.view_settings.view_transform = "Standard"
+        notes.append("colours are the screen's, as Vim3D's are: Blender's Standard view")
 
     first, last = JOB["start"], JOB["end"]
     if first is None:
