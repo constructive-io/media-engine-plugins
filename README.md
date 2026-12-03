@@ -24,6 +24,7 @@ the same without one.
 * 🎞️ **[ltx-video](./plugins/ltx-video)** — fills `video`: a still made to move, with `media generate video "…" --from PICTURE --adapter ltx`
 * 🎤 **[demucs-separation](./plugins/demucs-separation)** — fills `separation`: `media separate` takes a voice out from over music
 * 👄 **[latentsync-lipsync](./plugins/latentsync-lipsync)** — fills `lip_sync`: `media lipsync` makes the face in a video say a recording
+* 🎬 **[blender-render](./plugins/blender-render)** — fills `render`: `media draw --renderer blender` renders final frames of a glTF, USD or Vim3D scene with Cycles or EEVEE, no window
 * 🧩 **[Write your own](#write-your-own-plugin)** — an ordinary Python package with an entry point in the `constructive_media.adapters` group; no change to the engine is needed
 
 ## The plugins
@@ -36,6 +37,7 @@ the same without one.
 | [`ltx-video`](./plugins/ltx-video) | `video` | `ltx` | [LTX-Video](https://github.com/Lightricks/LTX-Video) | Code MIT; the model under [Lightricks' terms](./plugins/ltx-video#the-models-terms) |
 | [`demucs-separation`](./plugins/demucs-separation) | `separation` | `demucs` | [Demucs](https://github.com/adefossez/demucs) | Code MIT; the weights [for research only](./plugins/demucs-separation#the-weights-terms) |
 | [`latentsync-lipsync`](./plugins/latentsync-lipsync) | `lip_sync` | `latentsync` | [LatentSync](https://github.com/bytedance/LatentSync) | Code MIT; the weights under use restrictions and the face models [for non-commercial research](./plugins/latentsync-lipsync#the-terms) |
+| [`blender-render`](./plugins/blender-render) | `render` | `blender` | [Blender](https://www.blender.org) | GPL-3.0-only |
 
 ## Install
 
@@ -49,6 +51,7 @@ pip install ./media-engine-plugins/plugins/seedvc-conversion       # Python 3.11
 pip install ./media-engine-plugins/plugins/ltx-video               # fetches about 26 GB of weights when first used
 pip install ./media-engine-plugins/plugins/demucs-separation       # fetches about 84 MB of weights when first used
 pip install ./media-engine-plugins/plugins/latentsync-lipsync      # needs a checkout of LatentSync; about 6 GB of weights
+pip install ./media-engine-plugins/plugins/blender-render          # needs Blender, installed separately
 
 media adapters
 ```
@@ -103,8 +106,17 @@ export CONSTRUCTIVE_MEDIA_EXTRA_LIP_SYNC='{"repo": "~/LatentSync"}'
 media lipsync face.mp4 line.wav out/face-says-line.mp4 --adapter latentsync
 ```
 
-It is the one plugin here that installs nothing of the tool it drives:
+It is one of two plugins here that install nothing of the tool they drive:
 LatentSync is run where it was cloned, by a Python of its own.
+
+The seventh fills `render` beside the engine's own `vim3d`: Vim3D for quick
+previews, Blender for final frames. It runs Blender with no window, and
+renders a glTF or USD scene, or a Vim3D scene the engine exports to glTF
+first:
+
+```sh
+media draw stage.vim3d out/final --renderer blender --frames 0-89 --video
+```
 
 ## Licenses
 

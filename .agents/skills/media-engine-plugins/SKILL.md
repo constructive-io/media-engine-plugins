@@ -1,6 +1,6 @@
 ---
 name: media-engine-plugins
-description: Plugins for Constructive Media — optional adapters, each a package of its own that fills one of the engine's slots. Use when asked to "install a media engine plugin", "use pedalboard effects", "use Ultralytics YOLO for detection", "use Seed-VC", "convert a voice", "say a recording again in another voice", "install voice conversion", "make a still move", "animate a picture", "image to video", "use LTX-Video", "take a voice out of a song", "separate a voice from music", "remove the music from under a voice", "use Demucs", "lip sync a video", "make a face say a recording", "make a picture talk", "use LatentSync", "switch the effects backend", "switch the detector", "write a plugin for the media engine", "add an adapter", or when a tool or a model somebody wants is not MIT, Apache-2.0 or BSD licensed.
+description: Plugins for Constructive Media — optional adapters, each a package of its own that fills one of the engine's slots. Use when asked to "install a media engine plugin", "use pedalboard effects", "use Ultralytics YOLO for detection", "use Seed-VC", "convert a voice", "say a recording again in another voice", "install voice conversion", "make a still move", "animate a picture", "image to video", "use LTX-Video", "take a voice out of a song", "separate a voice from music", "remove the music from under a voice", "use Demucs", "lip sync a video", "make a face say a recording", "make a picture talk", "use LatentSync", "render with Blender", "use Cycles", "use EEVEE", "final frames of a scene", "render a glTF", "render USD", "render a Vim3D scene in Blender", "switch the effects backend", "switch the detector", "write a plugin for the media engine", "add an adapter", or when a tool or a model somebody wants is not MIT, Apache-2.0 or BSD licensed.
 compatibility: Python 3.11+, with constructive-media installed in the same environment
 metadata:
   author: constructive-io
@@ -37,6 +37,7 @@ to a cut), use the `constructive-media` skill in the engine's repository.
 | [`ltx-video`](../../../plugins/ltx-video) | `video` | `ltx` | LTX-Video | Code MIT; the model under Lightricks' terms |
 | [`demucs-separation`](../../../plugins/demucs-separation) | `separation` | `demucs` | Demucs | Code MIT; the weights for research only |
 | [`latentsync-lipsync`](../../../plugins/latentsync-lipsync) | `lip_sync` | `latentsync` | LatentSync | Code MIT; the weights under use restrictions, the face models for non-commercial research |
+| [`blender-render`](../../../plugins/blender-render) | `render` | `blender` | Blender | GPL-3.0-only |
 
 Each wraps the real library, which it installs as a dependency. Nothing is
 reimplemented here. The one exception is `latentsync-lipsync`: LatentSync is
@@ -54,6 +55,7 @@ pip install ./plugins/seedvc-conversion      # Python 3.11 or 3.12 only
 pip install ./plugins/ltx-video              # about 26 GB of weights when first used
 pip install ./plugins/demucs-separation      # about 84 MB of weights when first used
 pip install ./plugins/latentsync-lipsync     # and a checkout of LatentSync; about 6 GB of weights when first used
+pip install ./plugins/blender-render         # and Blender itself, from blender.org or brew install --cask blender
 
 media adapters   # every slot, what can fill it, its license and where it came from
 ```
@@ -164,6 +166,47 @@ CONSTRUCTIVE_MEDIA_EXTRA_SEPARATION='{"parts": "all"}' media separate song.wav p
   apart; `media diarize` does that, afterwards.
 - **The recording is somebody's, and so is the voice in it.** Pulling a
   voice out of a song gives nobody the right to use either.
+
+## Final frames of a scene, by Blender
+
+```sh
+media draw shot.glb out/final --renderer blender --engine cycles --samples 64 --frames 1-240 --video
+media draw stage.vim3d out/final --renderer blender --frames 0-89 --video
+```
+
+- **Animate in Vim3D, render once in Blender.** Vim3D works out the motion
+  both ways. Drawn by Vim3D, it computes each frame and draws it in OpenGL: all
+  the frames of an 8 s intro in about a second. Rendered by Blender, Vim3D still
+  computes every frame (its `export`), the bridge bakes that motion into the
+  glTF as keyframes, and Blender only lights and renders frames it is handed:
+  about a second *a frame* on a GPU. Blender's time buys the look, never the
+  motion. So:
+  
+  1. Tune everything that moves in Vim3D: timing, which beat a thing lands on,
+     heights, paths, the camera. Each try is a second; look at a few frames.
+  2. Check the look on **one** Blender frame (`--frames 200`), small: light
+     strength (`{"vim3d": {"lux": …}}`), colours, framing.
+  3. Render the whole range in Blender once, when the motion is settled.
+  
+  Do not re-render a range in Blender to fix motion: the motion it shows is
+  exactly what the Vim3D preview showed.
+- **It installs nothing of Blender.** Blender is found on the PATH, in
+  `/Applications/Blender.app`, or by
+  `CONSTRUCTIVE_MEDIA_EXTRA_RENDER='{"blender": {"binary": "…"}}'`. The same
+  object sets the default `engine`, the `device` (`auto`, `gpu`, `cpu`) and
+  the `limits` (seconds, frames, pixels, bytes).
+- **No window.** Blender runs `-b --factory-startup`; a job's settings go into
+  its script as JSON and nowhere near a shell.
+- **The first Cycles render on a GPU compiles kernels for minutes, once.**
+  After that a 960x540 frame at 64 samples took about a second on an M4 Max.
+  Do not call it hung.
+- **Render one frame first** (`--frames 20`), open it, fix the camera and the
+  light, then the range. A dark Vim3D scene brightens with
+  `{"vim3d": {"lux": 3000}}`.
+- **Read `result.json`:** each frame with its seconds, `timings`, `notes`, and
+  `errors` as `{code, message, frame}`.
+- **GPL-3.0, as Blender is.** Say so before installing it into somebody's
+  environment.
 
 ## A face made to say a recording
 
