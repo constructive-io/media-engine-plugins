@@ -83,10 +83,11 @@ def imported(path):
 
 
 def own_range(scene, path):
-    """The frames the scene's animation covers, or frame 1 alone when nothing moves.
+    """The frames the scene's animation covers.
 
-    A USD stage says its own range, which the importer sets on the scene, and its animation may live in caches
-    rather than in actions; a glTF's is in its actions.
+    A USD stage says its own range, which the importer sets on the scene (a still stage's one frame, often 0),
+    and its animation may live in caches rather than in actions. A glTF's range is its actions', or frame 1
+    alone when nothing moves.
     """
     if os.path.splitext(path)[1].lower() not in (".glb", ".gltf"):
         return int(scene.frame_start), int(scene.frame_end)
@@ -151,7 +152,8 @@ def main():
             tree.links.new(where.outputs["Generated"], turn.inputs["Vector"])
             tree.links.new(turn.outputs["Vector"], env.inputs["Vector"])
             lit = tree.nodes.new("ShaderNodeBackground")
-            lit.inputs["Strength"].default_value = float(JOB.get("world_strength") or 1.0)
+            strength = JOB.get("world_strength")
+            lit.inputs["Strength"].default_value = 1.0 if strength is None else float(strength)   # 0 is dark
             tree.links.new(env.outputs["Color"], lit.inputs["Color"])
             shown = lit
             notes.append(f"lit by {os.path.basename(JOB['world'])}")

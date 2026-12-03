@@ -49,8 +49,9 @@ and nothing goes through a shell. The script reads the scene into an empty
 Blender, takes its camera (a scene with none is refused), sets the engine,
 samples, size and format, and renders each frame, saying each one as it goes.
 
-With no frames asked for, the scene's own range is rendered: what its
-animation covers, or frame 1 when nothing moves. A glTF's time *t* is frame
+With no frames asked for, the scene's own range is rendered: what a glTF's
+animation covers (frame 1 when nothing moves), or the range a USD stage says
+(a still stage's one frame). A glTF's time *t* is frame
 *t* × fps. A scene whose glTF says a `background` colour (one exported from
 Vim3D does) gets it as the world's colour, given as light so it shows as that colour, and the
 picture in Blender's Standard view, so a brand colour comes out as itself.
