@@ -98,6 +98,20 @@ class Stand(unittest.TestCase):
             with self.subTest(wrong=wrong), self.assertRaises(render.RenderError):
                 plugin.Blender(settings=settings_for(**wrong))
 
+    def test_an_hdri_world_and_motion_blur_are_settings(self):
+        hdri = self.root / "studio.hdr"
+        hdri.write_bytes(b"#?RADIANCE\n")
+        told = render.run(self.job(start=1, end=1), renderer=self.blender(world=str(hdri), world_strength=1.5,
+                                                                          world_rotation=120, motion_blur=True))
+        self.assertEqual(told["status"], "done", told["errors"])
+        seen = json.loads((self.root / "seen.json").read_text())["job"]
+        self.assertEqual((seen["world"], seen["world_strength"], seen["world_rotation"], seen["motion_blur"]),
+                         (str(hdri.resolve()), 1.5, 120, True))
+        for wrong in ({"world": str(self.root / "none.hdr")}, {"world_strength": -1}, {"world_rotation": "west"},
+                      {"motion_blur": "yes"}):
+            with self.subTest(wrong=wrong), self.assertRaises(render.RenderError):
+                plugin.Blender(settings=settings_for(**wrong))
+
     def test_an_error_inside_blender_comes_back_in_the_contracts_shape(self):
         told = render.run(self.job(start=1, end=3), renderer=self.blender(fail_at=2))
         self.assertEqual(told["errors"], [{"code": "renderer", "message": "fell", "frame": 2}])
@@ -105,6 +119,17 @@ class Stand(unittest.TestCase):
             binary=str(self.root / "nowhere"))))
         self.assertEqual(told["errors"][0]["code"], "renderer")
         self.assertIn("no Blender there", told["errors"][0]["message"])
+
+    def test_a_relative_binary_is_found_from_the_jobs_folder(self):
+        import os
+
+        program = self.blender().binary()
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(program.parent)
+        found = plugin.Blender(settings=settings_for(binary=program.name)).binary()
+        self.assertEqual(found, program.resolve())
+        told = render.run(self.job(start=1, end=1), renderer=plugin.Blender(settings=settings_for(binary=program.name)))
+        self.assertEqual(told["status"], "done", told["errors"])
 
     def test_the_engine_finds_it(self):
         self.assertEqual({(a.slot, a.name) for a in plugin.adapters()}, {("render", "blender")})
@@ -128,6 +153,19 @@ class Real(unittest.TestCase):
         return render.run(RenderJob(scene=self.scene, folder=self.root / engine,
                                     settings=RenderSettings(engine=engine, width=160, height=90, samples=4)),
                           renderer=adapter)
+
+    def test_lit_by_an_hdri_behind_a_colour_of_its_own(self):
+        """A world from a made-up HDRI: the scene's background stays as it was, and the cube is lit."""
+        hdri = self.root / "sky.hdr"
+        width, height = 8, 4
+        hdri.write_bytes(b"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 4 +X 8\n" + bytes(
+            v for _ in range(width * height) for v in (200, 200, 200, 129)))
+        adapter = plugin.Blender(settings=settings_for(binary=real_blender(), device="cpu", world=str(hdri)))
+        told = render.run(RenderJob(scene=self.scene, folder=self.root / "hdri",
+                                    settings=RenderSettings(width=160, height=90, samples=4, start=0, end=0)),
+                          renderer=adapter)
+        self.assertEqual(told["status"], "done", told["errors"])
+        self.assertTrue(any("lit by sky.hdr" in n for n in told["notes"]))
 
     def check(self, told):
         self.assertEqual(told["status"], "done", told["errors"])

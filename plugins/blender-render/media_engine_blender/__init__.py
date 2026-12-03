@@ -31,7 +31,13 @@ setting is this renderer's object in the engine's render setting:
 - `device`: Cycles on `gpu`, on `cpu`, or `auto` (the default: a GPU when
   Cycles finds one);
 - `limits`: `seconds` for the job, `frames` in it, `pixels` in a frame and
-  `bytes` written, as `render.Limits` (an hour, 10000, 8K and 20 GB).
+  `bytes` written, as `render.Limits` (an hour, 10000, 8K and 20 GB);
+- `world`: an HDRI (`.hdr` or `.exr`, as Poly Haven's, CC0) that lights the
+  scene and is seen in its reflections, with `world_strength` (1) and
+  `world_rotation` (degrees about the vertical). A scene with a background
+  colour of its own keeps it behind everything: the camera sees the colour,
+  the rest the HDRI;
+- `motion_blur`: blur what moves fast, as a camera would (off).
 
 Blender is GPL; scripts that use its Python API are counted part of it, so
 this plugin is GPL-3.0 too, and is a plugin, not part of the engine.
@@ -57,7 +63,8 @@ from constructive_media.settings import Settings
 __version__ = "0.1.0"
 LICENSE = "GPL-3.0-only"
 SLOT = "render"
-DEFAULTS: dict[str, Any] = {"binary": None, "engine": "cycles", "device": "auto", "limits": None}
+DEFAULTS: dict[str, Any] = {"binary": None, "engine": "cycles", "device": "auto", "limits": None,
+                            "world": None, "world_strength": 1.0, "world_rotation": 0.0, "motion_blur": False}
 ENGINES = ("cycles", "eevee")
 DEVICES = ("auto", "gpu", "cpu")
 RUNNER = Path(__file__).with_name("runner.py")
@@ -83,6 +90,18 @@ class Blender:
         if self.options["device"] not in DEVICES:
             raise RenderError("settings", f"blender's device is {', '.join(DEVICES)}, not {self.options['device']!r}")
         self.limits: Limits = Limits.given(self.options["limits"])
+        world = self.options["world"]
+        if world is not None:
+            held = Path(world).expanduser()
+            if not held.is_file():
+                raise RenderError("settings", f"blender's world {held} is not there: an HDRI, .hdr or .exr")
+            self.options["world"] = str(held.resolve())
+        for name in ("world_strength", "world_rotation"):
+            value = self.options[name]
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or (name == "world_strength" and value < 0):
+                raise RenderError("settings", f"blender's {name} is a number{' 0 or more' if name == 'world_strength' else ''}, not {value!r}")
+        if not isinstance(self.options["motion_blur"], bool):
+            raise RenderError("settings", f"blender's motion_blur is true or false, not {self.options['motion_blur']!r}")
         # The default first, as the render contract has it.
         self.engines = (self.options["engine"], *[e for e in ENGINES if e != self.options["engine"]])
 
@@ -90,6 +109,8 @@ class Blender:
         named = self.options["binary"]
         on_path = shutil.which("blender")
         found = Path(named).expanduser() if named else Path(on_path) if on_path else MAC if MAC.is_file() else None
+        # Whole, so it is still found once Blender is run from the job's own folder.
+        found = found.resolve() if found is not None and found.is_file() else found
         if found is None or not found.is_file():
             raise RenderError("renderer", (f"{found}: no Blender there" if found else "no Blender found")
                               + ": install it from blender.org (or `brew install --cask blender`) and put it on "
@@ -104,7 +125,9 @@ class Blender:
             "device": self.options["device"], "width": job.settings.width, "height": job.settings.height,
             "samples": job.settings.samples, "format": job.settings.format, "fps": job.settings.fps,
             "start": frames[0] if frames else None, "end": frames[1] if frames else None,
-            "limits": asdict(self.limits),
+            "limits": asdict(self.limits), "world": self.options["world"],
+            "world_strength": self.options["world_strength"], "world_rotation": self.options["world_rotation"],
+            "motion_blur": self.options["motion_blur"],
             "channels": {k: [float(v) for v in values] for k, values in job.channels.items()} if job.channels else None,
         }
         return (f"import json\nJOB = json.loads({json.dumps(json.dumps(told))})\n\n"

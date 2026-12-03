@@ -6,6 +6,7 @@
 # "MEDIA-RENDER " and a JSON object, for the adapter to read.
 
 import json
+import math
 import os
 import sys
 import time
@@ -81,8 +82,14 @@ def imported(path):
         stop("scene", f"Blender could not read {os.path.basename(path)}: {error}")
 
 
-def own_range():
-    """The frames the scene's animation covers, or frame 1 alone when nothing moves."""
+def own_range(scene, path):
+    """The frames the scene's animation covers, or frame 1 alone when nothing moves.
+
+    A USD stage says its own range, which the importer sets on the scene, and its animation may live in caches
+    rather than in actions; a glTF's is in its actions.
+    """
+    if os.path.splitext(path)[1].lower() not in (".glb", ".gltf"):
+        return int(scene.frame_start), int(scene.frame_end)
     spans = [a.frame_range for a in bpy.data.actions]
     if not spans:
         return 1, 1
@@ -119,21 +126,58 @@ def main():
     else:
         shot.file_format, shot.color_mode, shot.color_depth = "PNG", "RGB", "8"
 
-    # A colour behind everything, when the scene says one (a scene exported from Vim3D does). Its colours are
-    # the screen's (sRGB), so the world is given the light that shows as that colour, and the picture is
-    # shown as the screen would, with Blender's Standard view: brand colours come out as themselves.
-    if "background" in scene.keys():
-        world = bpy.data.worlds.new("background")
+    # The world: an HDRI that lights the scene, when one is set, and a colour behind everything, when the scene
+    # says one (a scene exported from Vim3D does). With both, the camera sees the colour and everything else the
+    # HDRI: its light and its reflections. The scene's colours are the screen's (sRGB), so with a colour behind,
+    # the picture is shown as the screen would, in Blender's Standard view, and a brand colour comes out as itself.
+    behind = [linear(c) for c in tuple(scene["background"])[:3]] + [1.0] if "background" in scene.keys() else None
+    if JOB.get("world") or behind:
+        world = bpy.data.worlds.new("world")
         world.use_nodes = True
-        shown = [linear(c) for c in tuple(scene["background"])[:3]] + [1.0]
-        world.node_tree.nodes["Background"].inputs[0].default_value = shown
+        tree = world.node_tree
+        tree.nodes.clear()
+        out = tree.nodes.new("ShaderNodeOutputWorld")
+        shown = None
+        if JOB.get("world"):
+            try:
+                picture = bpy.data.images.load(JOB["world"])
+            except RuntimeError as error:
+                stop("settings", f"Blender could not read the world {os.path.basename(JOB['world'])}: {error}")
+            env = tree.nodes.new("ShaderNodeTexEnvironment")
+            env.image = picture
+            where = tree.nodes.new("ShaderNodeTexCoord")
+            turn = tree.nodes.new("ShaderNodeMapping")
+            turn.inputs["Rotation"].default_value[2] = math.radians(JOB.get("world_rotation") or 0.0)
+            tree.links.new(where.outputs["Generated"], turn.inputs["Vector"])
+            tree.links.new(turn.outputs["Vector"], env.inputs["Vector"])
+            lit = tree.nodes.new("ShaderNodeBackground")
+            lit.inputs["Strength"].default_value = float(JOB.get("world_strength") or 1.0)
+            tree.links.new(env.outputs["Color"], lit.inputs["Color"])
+            shown = lit
+            notes.append(f"lit by {os.path.basename(JOB['world'])}")
+        if behind:
+            solid = tree.nodes.new("ShaderNodeBackground")
+            solid.inputs["Color"].default_value = behind
+            if shown is None:
+                shown = solid
+            else:
+                seen = tree.nodes.new("ShaderNodeLightPath")
+                mix = tree.nodes.new("ShaderNodeMixShader")
+                tree.links.new(seen.outputs["Is Camera Ray"], mix.inputs["Fac"])
+                tree.links.new(shown.outputs["Background"], mix.inputs[1])
+                tree.links.new(solid.outputs["Background"], mix.inputs[2])
+                shown = mix
+            scene.view_settings.view_transform = "Standard"
+            notes.append("colours are the screen's, as Vim3D's are: Blender's Standard view")
+        tree.links.new(shown.outputs[0], out.inputs["Surface"])
         scene.world = world
-        scene.view_settings.view_transform = "Standard"
-        notes.append("colours are the screen's, as Vim3D's are: Blender's Standard view")
+    if JOB.get("motion_blur"):
+        render.use_motion_blur = True
+        notes.append("motion blur on")
 
     first, last = JOB["start"], JOB["end"]
     if first is None:
-        first, last = own_range()
+        first, last = own_range(scene, JOB["scene"])
         if last - first + 1 > JOB["limits"]["frames"]:
             stop("limit", f"the scene runs {last - first + 1} frames, more than the {JOB['limits']['frames']} "
                           "allowed: say which with --frames")

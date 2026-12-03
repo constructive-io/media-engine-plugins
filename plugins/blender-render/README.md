@@ -73,6 +73,29 @@ export CONSTRUCTIVE_MEDIA_EXTRA_RENDER='{"blender": {"binary": "/opt/blender/ble
 | `engine` | `cycles` | for a job that names none: `cycles` or `eevee` |
 | `device` | `auto` | Cycles on `gpu`, on `cpu`, or a GPU when there is one |
 | `limits` | an hour, 10000 frames, 7680x4320, 20 GB | `seconds` for the job, `frames` in it, `pixels` in a frame, `bytes` written |
+| `world` | none | an HDRI (`.hdr` or `.exr`) that lights the scene and shows in its reflections, as [Poly Haven](https://polyhaven.com/hdris)'s, CC0 |
+| `world_strength` | 1 | how bright the HDRI's light is |
+| `world_rotation` | 0 | degrees the HDRI is turned about the vertical: where its lights and windows fall on the scene |
+| `motion_blur` | false | blur what moves fast, as a camera would; it costs much more time where much moves |
+
+## Lighting with an HDRI
+
+An HDRI is a photograph of all the light around a place: a studio, a sky, a
+room. As the world it lights the scene and shows in every reflection, which
+makes simple geometry look real. A scene with a background colour of its own
+(a scene from Vim3D says one) keeps that colour behind everything: the camera
+sees the colour, and everything else sees the HDRI.
+
+```sh
+curl -LO https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/brown_photostudio_02_2k.hdr
+export CONSTRUCTIVE_MEDIA_EXTRA_RENDER='{"blender": {"world": "brown_photostudio_02_2k.hdr",
+  "world_strength": 1.4, "world_rotation": 120}, "vim3d": {"lux": 80}}'
+```
+
+Turn the HDRI with `world_rotation` and look at one frame at each turn: where
+the studio's lights fall decides how the faces read. With an HDRI, turn the
+bridge's own lights down (`{"vim3d": {"lux": 80}}`), so the HDRI does the
+lighting.
 
 ## Tests
 
