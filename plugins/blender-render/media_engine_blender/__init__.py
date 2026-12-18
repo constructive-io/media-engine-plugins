@@ -7,11 +7,6 @@ samples and frames the job says, and written as numbered PNG or EXR frames.
 The engine checks them, encodes a video when asked, and writes the result.
 
     media draw shot.glb out/final --renderer blender --engine cycles --samples 64 --frames 1-240
-    media draw stage.vim3d out/final --renderer blender --frames 0-89
-
-The second is a Vim3D scene: the engine has Vim3D export it to glTF first,
-and Blender renders that. Vim3D stays the quick preview, Blender makes the
-final frames.
 
 Blender is run as `blender -b --factory-startup ... --python <script>`, with
 no window and none of a person's own preferences. The script is written once

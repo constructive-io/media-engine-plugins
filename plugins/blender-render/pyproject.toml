@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "media-engine-blender"
 dynamic = ["version"]
-description = "Final frames of a glTF, USD or Vim3D scene for Constructive Media, rendered by Blender with no window."
+description = "Final frames of a glTF or USD scene for Constructive Media, rendered by Blender with no window."
 readme = "README.md"
 requires-python = ">=3.11"
 # Blender is GPL, and scripts that use its Python API count as part of it, so this adapter is GPL-3.0 too.

@@ -24,7 +24,7 @@ the same without one.
 * 🎞️ **[ltx-video](./plugins/ltx-video)** — fills `video`: a still made to move, with `media generate video "…" --from PICTURE --adapter ltx`
 * 🎤 **[demucs-separation](./plugins/demucs-separation)** — fills `separation`: `media separate` takes a voice out from over music
 * 👄 **[latentsync-lipsync](./plugins/latentsync-lipsync)** — fills `lip_sync`: `media lipsync` makes the face in a video say a recording
-* 🎬 **[blender-render](./plugins/blender-render)** — fills `render`: `media draw --renderer blender` renders final frames of a glTF, USD or Vim3D scene with Cycles or EEVEE, no window
+* 🎬 **[blender-render](./plugins/blender-render)** — fills `render`: `media draw --renderer blender` renders final frames of a glTF or USD scene with Cycles or EEVEE, no window
 * 🧩 **[Write your own](#write-your-own-plugin)** — an ordinary Python package with an entry point in the `constructive_media.adapters` group; no change to the engine is needed
 
 ## The plugins
@@ -109,13 +109,11 @@ media lipsync face.mp4 line.wav out/face-says-line.mp4 --adapter latentsync
 It is one of two plugins here that install nothing of the tool they drive:
 LatentSync is run where it was cloned, by a Python of its own.
 
-The seventh fills `render` beside the engine's own `vim3d`: Vim3D for quick
-previews, Blender for final frames. It runs Blender with no window, and
-renders a glTF or USD scene, or a Vim3D scene the engine exports to glTF
-first:
+The seventh fills `render` beside the engine's own `constructive-3d`. It runs
+Blender with no window, and renders a glTF or USD scene:
 
 ```sh
-media draw stage.vim3d out/final --renderer blender --frames 0-89 --video
+media draw shot.glb out/final --renderer blender --frames 1-240 --video
 ```
 
 ## Licenses

@@ -20,8 +20,10 @@ from pathlib import Path
 
 import media_engine_blender as plugin
 from constructive_media import render
-from constructive_media.render import RenderJob, RenderSettings, gltf
+from constructive_media.render import RenderJob, RenderSettings
 from constructive_media.settings import Settings
+
+from . import cube
 
 STAND_IN = r'''#!{python}
 import json, pathlib, struct, sys, zlib
@@ -63,7 +65,7 @@ class Stand(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
         self.scene = self.root / "cube's \"scene\"; rm -rf ~.glb"   # a name no shell should ever see
-        gltf.glb(gltf.example(3), self.scene, fps=30, aspect=16 / 9)
+        cube.glb(self.scene)
 
     def blender(self, *, fail_at=-1, **options):
         program = self.root / "blender"
@@ -146,7 +148,7 @@ class Real(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
         self.scene = self.root / "cube.glb"
-        gltf.glb(gltf.example(3), self.scene, fps=30, aspect=16 / 9)
+        cube.glb(self.scene)
 
     def rendered(self, engine):
         adapter = plugin.Blender(settings=settings_for(binary=real_blender(), device="cpu"))
