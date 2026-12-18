@@ -128,7 +128,7 @@ def main():
         shot.file_format, shot.color_mode, shot.color_depth = "PNG", "RGB", "8"
 
     # The world: an HDRI that lights the scene, when one is set, and a colour behind everything, when the scene
-    # says one (a scene exported from Vim3D does). With both, the camera sees the colour and everything else the
+    # says one. With both, the camera sees the colour and everything else the
     # HDRI: its light and its reflections. The scene's colours are the screen's (sRGB), so with a colour behind,
     # the picture is shown as the screen would, in Blender's Standard view, and a brand colour comes out as itself.
     behind = [linear(c) for c in tuple(scene["background"])[:3]] + [1.0] if "background" in scene.keys() else None
@@ -170,7 +170,7 @@ def main():
                 tree.links.new(solid.outputs["Background"], mix.inputs[2])
                 shown = mix
             scene.view_settings.view_transform = "Standard"
-            notes.append("colours are the screen's, as Vim3D's are: Blender's Standard view")
+            notes.append("colours are the screen's: Blender's Standard view")
         tree.links.new(shown.outputs[0], out.inputs["Surface"])
         scene.world = world
     if JOB.get("motion_blur"):
